@@ -161,6 +161,7 @@ export const COPY = {
     waiting: (seconds) => `AniList asked us to slow down. Retrying in ${seconds}s…`,
     noFormats: "Pick at least one format.",
     empty: "Nothing matched. Lower the ratings threshold or add more formats.",
+    truncatedTop: "There are too many titles for one page, so only the best-rated ones are loaded and the lower ranks are cut short. Raise the minimum ratings to see the whole list.",
     truncated: "AniList returned more titles than could be loaded safely, so the end of the list is missing. Raise the minimum ratings or narrow the filters for a complete list.",
     errors: {
       rateLimit: (seconds) => `AniList rate limit reached. Wait ${seconds}s and try again.`,
@@ -317,6 +318,7 @@ export const COPY = {
     waiting: (seconds) => `AniList просит снизить частоту запросов. Повтор через ${seconds} с…`,
     noFormats: "Выбери хотя бы один формат.",
     empty: "Ничего не нашлось. Понизь порог оценок или добавь форматы.",
+    truncatedTop: "Тайтлов слишком много, поэтому загружены только лучшие по оценке, а нижние ранги неполные. Подними минимум оценок, чтобы увидеть весь список.",
     truncated: "AniList вернул больше тайтлов, чем можно безопасно загрузить, поэтому конец списка не попал в выдачу. Подними минимум оценок или сузь фильтры, чтобы получить полный список.",
     errors: {
       rateLimit: (seconds) => `Лимит запросов AniList исчерпан. Подожди ${seconds} с и повтори.`,

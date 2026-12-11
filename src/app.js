@@ -58,7 +58,7 @@ import {
   relativeTime,
   titleCountText,
 } from "./i18n.js";
-import { buildShareUrl, needsRefetch, parseUrlState, sameFilters } from "./state.js";
+import { buildShareUrl, needsRefetch, parseUrlState, sameFilters, serverSortFor } from "./state.js";
 
 const $ = (selector) => document.querySelector(selector);
 
@@ -1301,7 +1301,11 @@ function renderResults(result, shouldFocus = true) {
 function resultNotes(result) {
   const t = COPY[language];
   const notes = [];
-  if (result.truncated) notes.push(t.truncated);
+  if (result.truncated) {
+    // Sorted by score, AniList sends the best titles first, so a cut list only
+    // misses its lowest-rated end.
+    notes.push(serverSortFor(result.filters.sort) === "SCORE_DESC" ? t.truncatedTop : t.truncated);
+  }
   if (!result.detailsLoaded) notes.push(filters.firstSeasons ? t.sequelsUnknown : t.detailsFailed);
   return notes.join(" ");
 }
