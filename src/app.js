@@ -426,6 +426,7 @@ function renderPeriodTabs() {
     all.setAttribute("aria-pressed", String(from === MIN_YEAR && to === MAX_YEAR));
     fragment.append(all);
     elements.ranges.replaceChildren(fragment);
+    revealPressedTab(elements.ranges);
     return;
   }
 
@@ -442,6 +443,16 @@ function renderPeriodTabs() {
   more.classList.add("season-tab-switch");
   fragment.append(more);
   elements.seasons.replaceChildren(fragment);
+}
+
+// On phones the tabs scroll sideways: keep the chosen one in view without
+// moving the page itself.
+function revealPressedTab(container) {
+  const tab = container.querySelector('[aria-pressed="true"]');
+  if (!tab || container.scrollWidth <= container.clientWidth) return;
+  const left = tab.offsetLeft - container.offsetLeft;
+  const target = left - (container.clientWidth - tab.offsetWidth) / 2;
+  container.scrollLeft = Math.max(0, target);
 }
 
 function pickSeason(season) {
