@@ -41,6 +41,9 @@ export function parseNameList(value) {
 export function parseUrlState(search = window.location.search) {
   const params = new URLSearchParams(search);
   const year = Math.min(MAX_YEAR, Math.max(MIN_YEAR, Number(params.get("year")) || DEFAULT_FILTERS.year));
+  // `to` turns the year into a range; one outside year … MAX_YEAR is ignored.
+  const to = Number(params.get("to"));
+  const yearTo = Number.isInteger(to) && to >= year && to <= MAX_YEAR ? to : 0;
   const formats = (params.get("formats") ?? "")
     .split(",")
     .filter((format) => FORMATS.includes(format));
@@ -58,7 +61,8 @@ export function parseUrlState(search = window.location.search) {
     language: params.get("lang") === "ru" ? "ru" : "en",
     filters: {
       year,
-      season: allowedString(params.get("season") ?? "", SEASONS, DEFAULT_FILTERS.season),
+      yearTo,
+      season: yearTo ? "" : allowedString(params.get("season") ?? "", SEASONS, DEFAULT_FILTERS.season),
       genres,
       excludedGenres,
       tags,
@@ -81,7 +85,8 @@ export function buildShareUrl(filters, language, location = window.location) {
   const set = (key, value) => url.searchParams.set(key, value);
   if (language === "ru") set("lang", "ru");
   set("year", String(filters.year));
-  if (filters.season) set("season", filters.season);
+  if (filters.yearTo) set("to", String(filters.yearTo));
+  else if (filters.season) set("season", filters.season);
   set("genres", filters.genres.join(","));
   if (filters.excludedGenres.length) set("xgenres", filters.excludedGenres.join(","));
   if (filters.tags.length) set("tags", filters.tags.join(","));

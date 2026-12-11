@@ -288,8 +288,35 @@ svg {
 
 .season-tabs {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(0, 1.15fr);
   gap: 10px;
+}
+
+/* Decades and "all time": more tabs than seasons, so they wrap. */
+.range-tabs {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.range-tabs .season-tab {
+  min-width: 112px;
+  flex: 1 1 0;
+}
+
+/* The tab that switches between one year and a range of years. */
+.season-tab-switch {
+  border-style: dashed;
+  background: transparent;
+}
+
+.season-tab-switch .season-tab-name {
+  font-size: 17px;
+}
+
+.year-dash {
+  font-size: 26px;
+  font-weight: 900;
+  line-height: 1;
 }
 
 .season-tab {
@@ -1698,6 +1725,15 @@ a.rec-card .rec-meta::after {
     min-height: 60px;
     flex: none;
     scroll-snap-align: start;
+  }
+
+  .range-tabs {
+    flex-wrap: nowrap;
+  }
+
+  .range-tabs .season-tab {
+    min-width: 120px;
+    flex: none;
   }
 
   .chip-row-actions,

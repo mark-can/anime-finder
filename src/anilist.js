@@ -14,7 +14,7 @@ import {
   USER_LIST_TTL_MS,
 } from "./config.js";
 import { hashKey, TtlCache } from "./cache.js";
-import { periodFor, toFuzzyDateInt } from "./domain.js";
+import { periodOf, toFuzzyDateInt } from "./domain.js";
 import { serverSortFor } from "./state.js";
 
 const SEARCH_FIELDS = `
@@ -318,7 +318,7 @@ async function graphql(query, variables, { signal, onWait, ttl = CACHE_TTL_MS, t
 }
 
 export function queryPasses(filters) {
-  const period = periodFor(filters.year, filters.season);
+  const period = periodOf(filters);
   const startLt = toFuzzyDateInt(period.end) + 1;
   const endGt = toFuzzyDateInt(period.start) - 1;
 

@@ -1,3 +1,5 @@
+import { MAX_YEAR, MIN_YEAR } from "./config.js";
+
 const RU_GENRES = {
   Action: "Экшен",
   Adventure: "Приключения",
@@ -30,6 +32,7 @@ export const COPY = {
       year: "Year",
       genre: "Genres",
       season: "Season",
+      period: "Period",
       country: "Country",
       tags: "Tags",
       tagRank: "Tag relevance",
@@ -121,6 +124,16 @@ export const COPY = {
     wholeYear: (year) => `All of ${year}`,
     carryNote: (year) => `with series still airing from ${year}`,
     seasonMonths: { WINTER: "January–March", SPRING: "April–June", SUMMER: "July–September", FALL: "October–December" },
+    rangeTab: "Several years",
+    rangeTabNote: "decades or all time",
+    singleYear: "One year",
+    singleYearNote: "back to seasons",
+    decade: (year) => `${year}s`,
+    allTime: "All time",
+    yearFromLabel: "First year",
+    yearToLabel: "Last year",
+    prevPeriod: "Previous period",
+    nextPeriod: "Next period",
     prevYear: "Previous year",
     nextYear: "Next year",
     moreFilters: "Filters",
@@ -175,6 +188,7 @@ export const COPY = {
       year: "Год",
       genre: "Жанры",
       season: "Сезон",
+      period: "Период",
       country: "Страна",
       tags: "Теги",
       tagRank: "Релевантность тегов",
@@ -266,6 +280,16 @@ export const COPY = {
     wholeYear: (year) => `Весь ${year}`,
     carryNote: (year) => `с продолжениями из ${year}`,
     seasonMonths: { WINTER: "январь — март", SPRING: "апрель — июнь", SUMMER: "июль — сентябрь", FALL: "октябрь — декабрь" },
+    rangeTab: "Несколько лет",
+    rangeTabNote: "десятилетия или всё время",
+    singleYear: "Один год",
+    singleYearNote: "вернуться к сезонам",
+    decade: (year) => `${year}-е`,
+    allTime: "Всё время",
+    yearFromLabel: "Первый год",
+    yearToLabel: "Последний год",
+    prevPeriod: "Предыдущий период",
+    nextPeriod: "Следующий период",
     prevYear: "Предыдущий год",
     nextYear: "Следующий год",
     moreFilters: "Фильтры",
@@ -366,10 +390,17 @@ export function dateRangeText(media, language) {
   return start === end ? start : `${start} — ${end}`;
 }
 
-export function periodText(year, season, language) {
+// "2024", "Spring 2024", "2010s", "2003–2008" or "All time".
+export function periodText(year, season, language, yearTo = 0) {
+  const t = COPY[language];
+  if (yearTo > 0 && yearTo >= year) {
+    if (year === MIN_YEAR && yearTo === MAX_YEAR) return t.allTime;
+    if (year === yearTo) return String(year);
+    if (year % 10 === 0 && yearTo === Math.min(year + 9, MAX_YEAR)) return t.decade(year);
+    return `${year}–${yearTo}`;
+  }
   if (!season) return String(year);
-  const name = COPY[language].seasonShort[season];
-  return `${name} ${year}`;
+  return `${t.seasonShort[season]} ${year}`;
 }
 
 // "in 2 days", "через 5 часов": the next episode is always in the future, but a
