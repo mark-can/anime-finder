@@ -11,6 +11,10 @@ import {
   overlapsPeriod,
   overlapsYear,
   periodFor,
+  periodOf,
+  completeFrom,
+  rarityCoverage,
+  isRange,
   pickRankings,
   rarityCounts,
   rarityOf,
@@ -360,4 +364,39 @@ test("recommendations skip adult, unvoted and repeated titles and carry a rarity
   assert.equal(items[0].year, 2019);
   assert.equal(items[1].score, 0);
   assert.ok(!items[1].siteUrl);
+});
+
+test("a range of years covers 1 January of the first to 31 December of the last", () => {
+  assert.deepEqual(periodFor(2010, "SPRING", 2019), {
+    start: { year: 2010, month: 1, day: 1 },
+    end: { year: 2019, month: 12, day: 31 },
+  });
+  assert.equal(isRange({ year: 2010, yearTo: 2019 }), true);
+  assert.equal(isRange({ year: 2010, yearTo: 0 }), false);
+  assert.deepEqual(periodOf({ year: 2024, yearTo: 0, season: "FALL" }), periodFor(2024, "FALL"));
+});
+
+test("filterMedia keeps titles that aired at any point of a range", () => {
+  const early = normalizeMedia(rawMedia({ id: 1, startDate: { year: 2009, month: 10, day: 1 }, endDate: { year: 2010, month: 3, day: 1 } }));
+  const inside = normalizeMedia(rawMedia({ id: 2, startDate: { year: 2015, month: 4, day: 1 }, endDate: { year: 2015, month: 6, day: 1 } }));
+  const after = normalizeMedia(rawMedia({ id: 3, startDate: { year: 2020, month: 1, day: 1 }, endDate: { year: 2020, month: 3, day: 1 } }));
+  const filters = { year: 2010, yearTo: 2019, season: "", minRatings: 0, status: "any", formats: ["TV"] };
+
+  assert.deepEqual(filterMedia([early, inside, after], filters).map((item) => item.id), [1, 2]);
+});
+
+test("timelineFor spreads a range over its whole span", () => {
+  const media = normalizeMedia(rawMedia({ startDate: { year: 2015, month: 1, day: 1 }, endDate: { year: 2015, month: 12, day: 31 } }));
+  const timeline = timelineFor(media, 2010, 2019);
+
+  assert.ok(Math.abs(timeline.left - 50) < 0.2);
+  assert.ok(Math.abs(timeline.width - 10) < 0.2);
+});
+
+test("a list cut at a score is complete from one step above it", () => {
+  assert.equal(completeFrom(6.9), 7);
+  assert.equal(completeFrom(0), 0);
+  assert.deepEqual(rarityCoverage(7), { ur: "full", ssr: "full", sr: "full", r: "full", n: "missing", c: "missing" });
+  assert.deepEqual(rarityCoverage(7.2), { ur: "full", ssr: "full", sr: "full", r: "partial", n: "missing", c: "missing" });
+  assert.deepEqual(rarityCoverage(0), { ur: "full", ssr: "full", sr: "full", r: "full", n: "full", c: "full" });
 });

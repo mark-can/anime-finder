@@ -82,3 +82,9 @@ test("a rejected token maps onto its own code", () => {
   assert.equal(errorFromPayload([{ message: "Invalid token", status: 400 }]).code, "unauthorized");
   assert.equal(errorFromPayload([{ message: "Unauthorized.", status: 401 }]).code, "unauthorized");
 });
+
+test("a range of years widens the server-side date window to the whole range", () => {
+  const [pass] = queryPasses(filters({ year: 2010, yearTo: 2019, status: "finished" }));
+  assert.equal(pass.startLt, 20191232);
+  assert.equal(pass.endGt, 20100100);
+});

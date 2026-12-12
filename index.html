@@ -54,12 +54,18 @@
             </button>
             <label id="year-label" class="visually-hidden" for="year">Year</label>
             <select id="year" name="year" class="year-select"></select>
+            <span id="year-dash" class="year-dash" aria-hidden="true" hidden>–</span>
+            <label id="year-to-label" class="visually-hidden" for="year-to">Last year</label>
+            <select id="year-to" name="yearTo" class="year-select" hidden></select>
             <button id="year-next" class="round-button" type="button">
               <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m7.5 4 6 6-6 6" /></svg>
             </button>
           </div>
           <div id="season-options" class="season-tabs" role="group" aria-labelledby="season-label">
             <span id="season-label" class="visually-hidden">Season</span>
+          </div>
+          <div id="range-options" class="season-tabs range-tabs" role="group" aria-labelledby="range-label" hidden>
+            <span id="range-label" class="visually-hidden">Period</span>
           </div>
         </div>
 

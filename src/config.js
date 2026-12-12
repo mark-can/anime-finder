@@ -82,8 +82,15 @@ export const LIST_STATUSES = ["PLANNING", "CURRENT", "COMPLETED", "REPEATING", "
 export const RECOMMENDATIONS_SHOWN = 6;
 export const RECOMMENDATIONS_TTL_MS = 24 * 60 * 60 * 1000;
 
+// Ready-made periods offered next to the year: the decades back to the 1960s
+// and the whole of AniList. Older decades are reachable with the year pickers.
+export const DECADE_PRESETS = [2020, 2010, 2000, 1990, 1980, 1970, 1960];
+
 export const DEFAULT_FILTERS = Object.freeze({
   year: MAX_YEAR,
+  // 0 means a single year. Otherwise the search covers year … yearTo, and
+  // seasons do not apply.
+  yearTo: 0,
   season: "",
   genres: [],
   excludedGenres: [],

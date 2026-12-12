@@ -123,3 +123,27 @@ test("a cut-short list is refetched when the new sort changes the server order",
   // Score and weighted score share AniList's SCORE_DESC order.
   assert.equal(needsRefetch(base, filtersWith({ sort: "bayes" }), { truncated: true }), false);
 });
+
+test("a `to` year turns the year into a range and drops the season", () => {
+  const state = parseUrlState("?year=2010&to=2019&season=SPRING");
+  assert.equal(state.filters.year, 2010);
+  assert.equal(state.filters.yearTo, 2019);
+  assert.equal(state.filters.season, "");
+
+  const url = buildShareUrl(state.filters, "en", { href: "https://example.com/anime-finder/" });
+  assert.equal(url.searchParams.get("to"), "2019");
+  assert.equal(url.searchParams.has("season"), false);
+  assert.equal(sameFilters(parseUrlState(url.search).filters, state.filters), true);
+});
+
+test("a `to` before the year, after the last year or malformed means a single year", () => {
+  assert.equal(parseUrlState("?year=2010&to=2005").filters.yearTo, 0);
+  assert.equal(parseUrlState("?year=2010&to=9999").filters.yearTo, 0);
+  assert.equal(parseUrlState("?year=2010&to=abc").filters.yearTo, 0);
+  assert.equal(parseUrlState("?year=2010").filters.yearTo, 0);
+});
+
+test("changing the range needs a new search", () => {
+  const base = parseUrlState("?year=2010&to=2019").filters;
+  assert.equal(needsRefetch(base, { ...base, yearTo: 2015 }), true);
+});

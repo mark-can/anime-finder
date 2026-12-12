@@ -1,3 +1,5 @@
+import { MAX_YEAR, MIN_YEAR } from "./config.js";
+
 const RU_GENRES = {
   Action: "Экшен",
   Adventure: "Приключения",
@@ -30,6 +32,7 @@ export const COPY = {
       year: "Year",
       genre: "Genres",
       season: "Season",
+      period: "Period",
       country: "Country",
       tags: "Tags",
       tagRank: "Tag relevance",
@@ -121,6 +124,16 @@ export const COPY = {
     wholeYear: (year) => `All of ${year}`,
     carryNote: (year) => `with series still airing from ${year}`,
     seasonMonths: { WINTER: "January–March", SPRING: "April–June", SUMMER: "July–September", FALL: "October–December" },
+    rangeTab: "Several years",
+    rangeTabNote: "decades or all time",
+    singleYear: "One year",
+    singleYearNote: "back to seasons",
+    decade: (year) => `${year}s`,
+    allTime: "All time",
+    yearFromLabel: "First year",
+    yearToLabel: "Last year",
+    prevPeriod: "Previous period",
+    nextPeriod: "Next period",
     prevYear: "Previous year",
     nextYear: "Next year",
     moreFilters: "Filters",
@@ -148,6 +161,8 @@ export const COPY = {
     waiting: (seconds) => `AniList asked us to slow down. Retrying in ${seconds}s…`,
     noFormats: "Pick at least one format.",
     empty: "Nothing matched. Lower the ratings threshold or add more formats.",
+    truncatedTop: (score) => `Every title scored ${score.toFixed(1)} and up is here; lower scores did not fit. Raise the minimum ratings to see the whole list.`,
+    partial: "partial",
     truncated: "AniList returned more titles than could be loaded safely, so the end of the list is missing. Raise the minimum ratings or narrow the filters for a complete list.",
     errors: {
       rateLimit: (seconds) => `AniList rate limit reached. Wait ${seconds}s and try again.`,
@@ -175,6 +190,7 @@ export const COPY = {
       year: "Год",
       genre: "Жанры",
       season: "Сезон",
+      period: "Период",
       country: "Страна",
       tags: "Теги",
       tagRank: "Релевантность тегов",
@@ -266,6 +282,16 @@ export const COPY = {
     wholeYear: (year) => `Весь ${year}`,
     carryNote: (year) => `с продолжениями из ${year}`,
     seasonMonths: { WINTER: "январь — март", SPRING: "апрель — июнь", SUMMER: "июль — сентябрь", FALL: "октябрь — декабрь" },
+    rangeTab: "Несколько лет",
+    rangeTabNote: "десятилетия или всё время",
+    singleYear: "Один год",
+    singleYearNote: "вернуться к сезонам",
+    decade: (year) => `${year}-е`,
+    allTime: "Всё время",
+    yearFromLabel: "Первый год",
+    yearToLabel: "Последний год",
+    prevPeriod: "Предыдущий период",
+    nextPeriod: "Следующий период",
     prevYear: "Предыдущий год",
     nextYear: "Следующий год",
     moreFilters: "Фильтры",
@@ -293,6 +319,8 @@ export const COPY = {
     waiting: (seconds) => `AniList просит снизить частоту запросов. Повтор через ${seconds} с…`,
     noFormats: "Выбери хотя бы один формат.",
     empty: "Ничего не нашлось. Понизь порог оценок или добавь форматы.",
+    truncatedTop: (score) => `Здесь все тайтлы с оценкой от ${score.toFixed(1)}, ниже не поместились. Подними минимум оценок, чтобы увидеть весь список.`,
+    partial: "частично",
     truncated: "AniList вернул больше тайтлов, чем можно безопасно загрузить, поэтому конец списка не попал в выдачу. Подними минимум оценок или сузь фильтры, чтобы получить полный список.",
     errors: {
       rateLimit: (seconds) => `Лимит запросов AniList исчерпан. Подожди ${seconds} с и повтори.`,
@@ -366,10 +394,17 @@ export function dateRangeText(media, language) {
   return start === end ? start : `${start} — ${end}`;
 }
 
-export function periodText(year, season, language) {
+// "2024", "Spring 2024", "2010s", "2003–2008" or "All time".
+export function periodText(year, season, language, yearTo = 0) {
+  const t = COPY[language];
+  if (yearTo > 0 && yearTo >= year) {
+    if (year === MIN_YEAR && yearTo === MAX_YEAR) return t.allTime;
+    if (year === yearTo) return String(year);
+    if (year % 10 === 0 && yearTo === Math.min(year + 9, MAX_YEAR)) return t.decade(year);
+    return `${year}–${yearTo}`;
+  }
   if (!season) return String(year);
-  const name = COPY[language].seasonShort[season];
-  return `${name} ${year}`;
+  return `${t.seasonShort[season]} ${year}`;
 }
 
 // "in 2 days", "через 5 часов": the next episode is always in the future, but a

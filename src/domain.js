@@ -22,12 +22,24 @@ export function toFuzzyDateInt(date) {
 // Anime seasons follow the calendar quarters AniList uses for its season charts.
 const SEASON_MONTHS = { WINTER: [1, 3], SPRING: [4, 6], SUMMER: [7, 9], FALL: [10, 12] };
 
-export function periodFor(year, season = "") {
+export function periodFor(year, season = "", yearTo = 0) {
+  if (yearTo >= year && yearTo > 0) {
+    return { start: { year, month: 1, day: 1 }, end: { year: yearTo, month: 12, day: 31 } };
+  }
   const [firstMonth, lastMonth] = SEASON_MONTHS[season] ?? [1, 12];
   return {
     start: { year, month: firstMonth, day: 1 },
     end: { year, month: lastMonth, day: daysInMonth(year, lastMonth) },
   };
+}
+
+export function isRange(filters) {
+  return filters.yearTo > 0 && filters.yearTo >= filters.year;
+}
+
+// The period a set of filters searches: one year or season, or a range of years.
+export function periodOf(filters) {
+  return isRange(filters) ? periodFor(filters.year, "", filters.yearTo) : periodFor(filters.year, filters.season);
 }
 
 export function normalizeMedia(media) {
@@ -75,7 +87,7 @@ export function overlapsYear(media, year) {
 
 export function filterMedia(media, filters) {
   const formats = new Set(filters.formats);
-  const period = periodFor(filters.year, filters.season);
+  const period = periodOf(filters);
   return media.filter((item) => {
     if (!formats.has(item.format)) return false;
     if (!overlapsPeriod(item, period)) return false;
@@ -121,9 +133,10 @@ export function rankMedia(media, sort, minRatings, limit = 0) {
   return limit > 0 ? ranked.slice(0, limit) : ranked;
 }
 
-export function timelineFor(media, year) {
+// Where a title's run falls in the searched period, as percentages of it.
+export function timelineFor(media, year, yearTo = 0) {
   const yearStart = Date.UTC(year, 0, 1);
-  const nextYear = Date.UTC(year + 1, 0, 1);
+  const nextYear = Date.UTC(Math.max(year, yearTo) + 1, 0, 1);
   const yearLength = nextYear - yearStart;
   const start = toUtc(media.start) ?? yearStart;
   const end = media.isLive ? nextYear : (toUtc(media.end) ?? nextYear);
@@ -285,6 +298,26 @@ export const RARITY_LABELS = { ur: "UR", ssr: "SSR", sr: "SR", r: "R", n: "N", c
 
 export function rarityOf(score) {
   return RARITY_BY_TIER[scoreTier(score)];
+}
+
+const RARITY_MIN = { ur: 8.5, ssr: 8, sr: 7.5, r: 7, n: 6, c: 0 };
+
+// The score a cut list is complete from: titles at the very score where loading
+// stopped may be split, so completeness starts one step above it.
+export function completeFrom(scoreFloor) {
+  return scoreFloor > 0 ? Math.round(scoreFloor * 10 + 1) / 10 : 0;
+}
+
+// "full", "partial" or "missing" for each rarity of a list complete from a score.
+export function rarityCoverage(fromScore) {
+  const coverage = {};
+  let upper = Infinity;
+  for (const rarity of RARITY_ORDER) {
+    const min = RARITY_MIN[rarity];
+    coverage[rarity] = !(fromScore > min) ? "full" : fromScore < upper ? "partial" : "missing";
+    upper = min;
+  }
+  return coverage;
 }
 
 export function rarityCounts(media) {

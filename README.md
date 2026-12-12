@@ -25,7 +25,7 @@ Live site: <https://mark-can.github.io/anime-finder/>
 - **Card details.** Selecting a card opens:
   - banner, synopsis and trailer;
   - AniList rankings, studio and next episode;
-  - airing dates on a timeline of the selected year;
+  - airing dates on a timeline of the selected year or range;
   - official streaming links and links to AniList and MyAnimeList;
   - similar cards: AniList users' recommendations for the title, with their rarity. A similar card from the current collection opens in place; any other opens on AniList.
 
@@ -34,6 +34,7 @@ Live site: <https://mark-can.github.io/anime-finder/>
 Filters apply as soon as they change; there is no "show" button.
 
 - **Year and season.** A year stepper, plus season tabs (calendar quarters). A year or season also includes series that started earlier and were still airing.
+- **Several years.** The "Several years" tab switches to a range: a decade, all time (1940 to next year) or any span picked in the two year selects. The arrows step by a decade or by the span. Like a single year, a range includes everything that aired during it.
 - **Genres.** Chips: select once to require a genre, twice to exclude it, a third time to clear it.
 - **Filter panel**, with active filters summarised next to its button:
   - tags (required or excluded, with a minimum relevance) and formats;
