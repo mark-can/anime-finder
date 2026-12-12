@@ -489,7 +489,7 @@ function renderPeriodTabs() {
     fragment.firstChild.removeAttribute("id");
     for (const [sort, [name, note]] of Object.entries(t.nowTabs)) {
       const tab = periodTab(name, note, { nowSort: sort });
-      tab.setAttribute("aria-pressed", String(elements.sort.value === sort));
+      tab.setAttribute("aria-pressed", String((elements.sort.value || filters.sort) === sort));
       fragment.append(tab);
     }
     elements.nowTabs.replaceChildren(fragment);
@@ -837,8 +837,9 @@ function activeExtras() {
   if (filters.minRatings !== DEFAULT_FILTERS.minRatings) {
     items.push(filters.minRatings ? `${formatNumber(filters.minRatings, language)}+` : t.noMinimum);
   }
-  if (filters.status !== DEFAULT_FILTERS.status) items.push(t.statuses[filters.status]);
-  if (filters.sort !== DEFAULT_FILTERS.sort) items.push(t.sorts[filters.sort]);
+  // In "airing now" the order is picked on the tabs and the status is fixed.
+  if (!filters.now && filters.status !== DEFAULT_FILTERS.status) items.push(t.statuses[filters.status]);
+  if (!filters.now && filters.sort !== DEFAULT_FILTERS.sort) items.push(t.sorts[filters.sort]);
   if (filters.limit !== DEFAULT_FILTERS.limit) items.push(limitLabel(filters.limit, language));
   return items;
 }
