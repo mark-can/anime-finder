@@ -1767,6 +1767,17 @@ a.rec-card .rec-meta::after {
     flex-wrap: nowrap;
   }
 
+  .mode-switch {
+    justify-self: stretch;
+  }
+
+  .mode-button {
+    flex: 1 1 auto;
+    padding: 0 8px;
+    font-size: 13.5px;
+    white-space: nowrap;
+  }
+
   .range-tabs .season-tab {
     min-width: 120px;
   }
