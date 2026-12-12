@@ -12,6 +12,8 @@ import {
   overlapsYear,
   periodFor,
   periodOf,
+  completeFrom,
+  rarityCoverage,
   isRange,
   pickRankings,
   rarityCounts,
@@ -389,4 +391,12 @@ test("timelineFor spreads a range over its whole span", () => {
 
   assert.ok(Math.abs(timeline.left - 50) < 0.2);
   assert.ok(Math.abs(timeline.width - 10) < 0.2);
+});
+
+test("a list cut at a score is complete from one step above it", () => {
+  assert.equal(completeFrom(6.9), 7);
+  assert.equal(completeFrom(0), 0);
+  assert.deepEqual(rarityCoverage(7), { ur: "full", ssr: "full", sr: "full", r: "full", n: "missing", c: "missing" });
+  assert.deepEqual(rarityCoverage(7.2), { ur: "full", ssr: "full", sr: "full", r: "partial", n: "missing", c: "missing" });
+  assert.deepEqual(rarityCoverage(0), { ur: "full", ssr: "full", sr: "full", r: "full", n: "full", c: "full" });
 });

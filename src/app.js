@@ -40,7 +40,9 @@ import {
   rankMedia,
   RARITY_LABELS,
   RARITY_ORDER,
+  completeFrom,
   rarityCounts,
+  rarityCoverage,
   rarityOf,
   safeHttpsUrl,
   sectionsFor,
@@ -1191,9 +1193,10 @@ function renderCard(media, rank, searchFilters, sort, big = false) {
 
 /* Results ------------------------------------------------------------------- */
 
-function renderLegend(view, sections) {
+function renderLegend(view, sections, fromScore = 0) {
   const t = COPY[language];
   const counts = rarityCounts(view.all);
+  const coverage = rarityCoverage(fromScore);
   const bar = document.createDocumentFragment();
   for (const rarity of RARITY_ORDER) {
     if (!counts[rarity]) continue;
@@ -1207,6 +1210,9 @@ function renderLegend(view, sections) {
   const sectionRarities = new Set(sections.map((section) => section.rarity));
   const legend = document.createDocumentFragment();
   for (const rarity of RARITY_ORDER) {
+    // Ranks below where a cut list stopped were never loaded: leave them out
+    // rather than show them as empty.
+    if (coverage[rarity] === "missing" && !counts[rarity]) continue;
     const row = el(sectionRarities.has(rarity) ? "button" : "div", "legend-row");
     if (row.tagName === "BUTTON") {
       row.type = "button";
@@ -1214,7 +1220,8 @@ function renderLegend(view, sections) {
     }
     row.dataset.empty = String(counts[rarity] === 0);
     const badge = rarityBadge(rarity, "abbr");
-    row.append(badge, el("span", "", t.tierRanges[rarity]), el("span", "legend-count", t.cards(counts[rarity])));
+    const count = coverage[rarity] === "full" ? t.cards(counts[rarity]) : `${t.cards(counts[rarity])} · ${t.partial}`;
+    row.append(badge, el("span", "", t.tierRanges[rarity]), el("span", "legend-count", count));
     const li = el("li");
     li.append(row);
     legend.append(li);
@@ -1295,7 +1302,7 @@ function renderResults(result, shouldFocus = true) {
   ].join(" · ");
 
   const { podium, sections } = sectionsFor(view.visible, sort);
-  renderLegend(view, sections);
+  renderLegend(view, sections, result.completeFrom);
 
   const podiumFragment = document.createDocumentFragment();
   podium.forEach((media, index) => podiumFragment.append(renderCard(media, index + 1, result.filters, sort, true)));
@@ -1315,7 +1322,7 @@ function resultNotes(result) {
   if (result.truncated) {
     // Sorted by score, AniList sends the best titles first, so a cut list only
     // misses its lowest-rated end.
-    notes.push(serverSortFor(result.filters.sort) === "SCORE_DESC" ? t.truncatedTop : t.truncated);
+    notes.push(result.completeFrom ? t.truncatedTop(result.completeFrom) : t.truncated);
   }
   if (!result.detailsLoaded) notes.push(filters.firstSeasons ? t.sequelsUnknown : t.detailsFailed);
   return notes.join(" ");
@@ -1784,7 +1791,13 @@ async function runSearch() {
     if (!isCurrent() || controller.signal.aborted) return;
 
     expandedSections = new Set();
-    const result = { matches, filters: searchFilters, truncated: response.truncated, detailsLoaded };
+    const result = {
+      matches,
+      filters: searchFilters,
+      truncated: response.truncated,
+      completeFrom: response.truncated ? completeFrom(response.scoreFloor) : 0,
+      detailsLoaded,
+    };
     setStatus("");
     renderResults(result, false);
     const notes = resultNotes(result);

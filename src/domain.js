@@ -300,6 +300,26 @@ export function rarityOf(score) {
   return RARITY_BY_TIER[scoreTier(score)];
 }
 
+const RARITY_MIN = { ur: 8.5, ssr: 8, sr: 7.5, r: 7, n: 6, c: 0 };
+
+// The score a cut list is complete from: titles at the very score where loading
+// stopped may be split, so completeness starts one step above it.
+export function completeFrom(scoreFloor) {
+  return scoreFloor > 0 ? Math.round(scoreFloor * 10 + 1) / 10 : 0;
+}
+
+// "full", "partial" or "missing" for each rarity of a list complete from a score.
+export function rarityCoverage(fromScore) {
+  const coverage = {};
+  let upper = Infinity;
+  for (const rarity of RARITY_ORDER) {
+    const min = RARITY_MIN[rarity];
+    coverage[rarity] = !(fromScore > min) ? "full" : fromScore < upper ? "partial" : "missing";
+    upper = min;
+  }
+  return coverage;
+}
+
 export function rarityCounts(media) {
   const counts = Object.fromEntries(RARITY_ORDER.map((rarity) => [rarity, 0]));
   for (const item of media) {

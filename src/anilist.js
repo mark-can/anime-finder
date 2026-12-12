@@ -367,10 +367,14 @@ export async function collectMedia(filters, { signal, onProgress, onWait } = {})
   const baseVariables = searchVariables(filters);
   const collected = new Map();
   let truncated = false;
+  // Sorted by score, a pass cut short has loaded everything above the score it
+  // stopped at. Across passes the highest such score is the one that holds.
+  let scoreFloor = 0;
 
   for (let passIndex = 0; passIndex < passes.length; passIndex += 1) {
     const variables = { ...baseVariables, ...passes[passIndex] };
     let page = 1;
+    let lowestScore = Infinity;
 
     while (page <= MAX_PAGES_PER_PASS) {
       if (signal?.aborted) throw abortError();
@@ -402,6 +406,7 @@ export async function collectMedia(filters, { signal, onProgress, onWait } = {})
         if (!result) throw new ApiError("invalidResponse");
         for (const media of result.media) {
           if (!collected.has(media.id)) collected.set(media.id, media);
+          if (media.averageScore > 0) lowestScore = Math.min(lowestScore, media.averageScore);
         }
         if (!result.pageInfo.hasNextPage) {
           hasNextPage = false;
@@ -410,12 +415,17 @@ export async function collectMedia(filters, { signal, onProgress, onWait } = {})
       }
 
       if (!hasNextPage) break;
-      if (lastPage === MAX_PAGES_PER_PASS) truncated = true;
+      if (lastPage === MAX_PAGES_PER_PASS) {
+        truncated = true;
+        if (serverSort === "SCORE_DESC" && Number.isFinite(lowestScore)) {
+          scoreFloor = Math.max(scoreFloor, lowestScore / 10);
+        }
+      }
       page = lastPage + 1;
     }
   }
 
-  return { media: [...collected.values()], truncated };
+  return { media: [...collected.values()], truncated, scoreFloor };
 }
 
 export async function fetchDetails(ids, { signal, onProgress, onWait } = {}) {
