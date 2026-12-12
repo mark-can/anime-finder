@@ -45,7 +45,11 @@ export const HIDDEN_GENRES = ["Hentai"];
 
 export const FORMATS = ["TV", "TV_SHORT", "MOVIE", "ONA", "OVA", "SPECIAL"];
 export const STATUSES = ["any", "finished", "ongoing"];
-export const SORTS = ["score", "bayes", "votes"];
+export const SORTS = ["score", "bayes", "votes", "finale", "trending"];
+// Orders that only make sense for titles on air.
+export const NOW_SORTS = ["finale", "trending"];
+// "Airing now" also lists what finished this recently: those can be watched whole.
+export const RECENTLY_FINISHED_DAYS = 31;
 export const MIN_RATING_OPTIONS = [0, 100, 1_000, 5_000, 10_000, 50_000];
 export const SEASONS = ["", "WINTER", "SPRING", "SUMMER", "FALL"];
 export const COUNTRIES = ["", "JP", "CN", "KR", "TW"];
@@ -87,6 +91,8 @@ export const RECOMMENDATIONS_TTL_MS = 24 * 60 * 60 * 1000;
 export const DECADE_PRESETS = [2020, 2010, 2000, 1990, 1980, 1970, 1960];
 
 export const DEFAULT_FILTERS = Object.freeze({
+  // "Airing now": titles on air and just finished, instead of a year or range.
+  now: false,
   year: MAX_YEAR,
   // 0 means a single year. Otherwise the search covers year … yearTo, and
   // seasons do not apply.

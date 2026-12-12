@@ -50,7 +50,7 @@ export const COPY = {
     allGenres: "All genres",
     noMinimum: "No minimum",
     statuses: { any: "Any", finished: "Fully aired", ongoing: "Still airing" },
-    sorts: { score: "Score", bayes: "Weighted score", votes: "Number of ratings" },
+    sorts: { score: "Score", bayes: "Weighted score", votes: "Number of ratings", finale: "Finale soonest", trending: "Trending" },
     formats: { TV: "TV", TV_SHORT: "Shorts", MOVIE: "Movies", ONA: "ONA", OVA: "OVA", SPECIAL: "Specials" },
     seasons: { "": "Whole year", WINTER: "Winter (Jan–Mar)", SPRING: "Spring (Apr–Jun)", SUMMER: "Summer (Jul–Sep)", FALL: "Fall (Oct–Dec)" },
     seasonShort: { WINTER: "Winter", SPRING: "Spring", SUMMER: "Summer", FALL: "Fall" },
@@ -124,10 +124,25 @@ export const COPY = {
     wholeYear: (year) => `All of ${year}`,
     carryNote: (year) => `with series still airing from ${year}`,
     seasonMonths: { WINTER: "January–March", SPRING: "April–June", SUMMER: "July–September", FALL: "October–December" },
-    rangeTab: "Several years",
-    rangeTabNote: "decades or all time",
-    singleYear: "One year",
-    singleYearNote: "back to seasons",
+    modeLabel: "What to show",
+    modes: { year: "One year", range: "Several years", now: "Airing now" },
+    nowTitle: "Airing now",
+    nowTabs: {
+      finale: ["Finale soon", "when it can be watched whole"],
+      score: ["Best", "by score"],
+      trending: ["Trending", "what people watch now"],
+    },
+    nowLead: "On air and finished in the last month. New titles have few ratings yet, so the minimum here counts people who have a title on their AniList list.",
+    finaleGroups: { done: "Ready to binge", week: "Finale this week", month: "Finale this month", later: "Later" },
+    finaleNotes: { done: "all episodes out", week: "last episode within 7 days", month: "last episode within a month", later: "a month or more away, or not announced" },
+    airing: {
+      progress: (aired, total) => `${aired} of ${total} out`,
+      aired: (aired) => `${aired} out`,
+      finale: (date, approximate) => `finale ${approximate ? "≈ " : ""}${date}`,
+      finaleUnknown: "finale not announced",
+      complete: (date) => `complete since ${date}`,
+      completeNoDate: "all episodes out",
+    },
     decade: (year) => `${year}s`,
     allTime: "All time",
     yearFromLabel: "First year",
@@ -146,7 +161,7 @@ export const COPY = {
     collected: (owned, total) => `${formatNumber(owned, "en")} of ${formatNumber(total, "en")} collected`,
     podiumLabel: "Top three",
     restTitle: "The rest of the collection",
-    sortedBy: { score: "by score", bayes: "by weighted score", votes: "by number of ratings" },
+    sortedBy: { score: "by score", bayes: "by weighted score", votes: "by number of ratings", finale: "by score", trending: "by what people watch now" },
     tierSection: (tier) => `${tier} cards`,
     showMore: (count) => `Show ${formatNumber(count, "en")} more`,
     stat: { score: "score", weighted: "weighted", ratings: "ratings", episodes: "episodes", lists: "in lists" },
@@ -208,7 +223,7 @@ export const COPY = {
     allGenres: "Все жанры",
     noMinimum: "Без ограничения",
     statuses: { any: "Любой", finished: "Все серии вышли", ongoing: "Ещё выходит" },
-    sorts: { score: "По оценке", bayes: "Взвешенная оценка", votes: "По числу оценок" },
+    sorts: { score: "По оценке", bayes: "Взвешенная оценка", votes: "По числу оценок", finale: "Скоро финал", trending: "В тренде" },
     formats: { TV: "ТВ", TV_SHORT: "Короткие", MOVIE: "Фильмы", ONA: "ONA", OVA: "OVA", SPECIAL: "Спецвыпуски" },
     seasons: { "": "Весь год", WINTER: "Зима (янв–мар)", SPRING: "Весна (апр–июн)", SUMMER: "Лето (июл–сен)", FALL: "Осень (окт–дек)" },
     seasonShort: { WINTER: "зима", SPRING: "весна", SUMMER: "лето", FALL: "осень" },
@@ -282,10 +297,25 @@ export const COPY = {
     wholeYear: (year) => `Весь ${year}`,
     carryNote: (year) => `с продолжениями из ${year}`,
     seasonMonths: { WINTER: "январь — март", SPRING: "апрель — июнь", SUMMER: "июль — сентябрь", FALL: "октябрь — декабрь" },
-    rangeTab: "Несколько лет",
-    rangeTabNote: "десятилетия или всё время",
-    singleYear: "Один год",
-    singleYearNote: "вернуться к сезонам",
+    modeLabel: "Что показать",
+    modes: { year: "Один год", range: "Несколько лет", now: "Сейчас выходит" },
+    nowTitle: "Сейчас выходит",
+    nowTabs: {
+      finale: ["Скоро финал", "когда можно смотреть целиком"],
+      score: ["Лучшие", "по оценке"],
+      trending: ["В тренде", "что смотрят сейчас"],
+    },
+    nowLead: "Идут сейчас или закончились за последний месяц. У новинок оценок ещё мало, поэтому минимум здесь считается по числу людей, у которых тайтл в списке на AniList.",
+    finaleGroups: { done: "Уже можно целиком", week: "Финал на этой неделе", month: "Финал в этом месяце", later: "Позже" },
+    finaleNotes: { done: "все серии вышли", week: "последняя серия в ближайшие 7 дней", month: "последняя серия в течение месяца", later: "через месяц и позже или дата не объявлена" },
+    airing: {
+      progress: (aired, total) => `вышло ${aired} из ${total}`,
+      aired: (aired) => `вышло ${aired}`,
+      finale: (date, approximate) => `финал ${approximate ? "≈ " : ""}${date}`,
+      finaleUnknown: "финал не объявлен",
+      complete: (date) => `целиком с ${date}`,
+      completeNoDate: "все серии вышли",
+    },
     decade: (year) => `${year}-е`,
     allTime: "Всё время",
     yearFromLabel: "Первый год",
@@ -304,7 +334,7 @@ export const COPY = {
     collected: (owned, total) => `собрано ${formatNumber(owned, "ru")} из ${formatNumber(total, "ru")}`,
     podiumLabel: "Тройка лучших",
     restTitle: "Остальная коллекция",
-    sortedBy: { score: "по оценке", bayes: "по взвешенной оценке", votes: "по числу оценок" },
+    sortedBy: { score: "по оценке", bayes: "по взвешенной оценке", votes: "по числу оценок", finale: "по оценке", trending: "по тому, что смотрят сейчас" },
     tierSection: (tier) => `Карты ${tier}`,
     showMore: (count) => `Показать ещё ${formatNumber(count, "ru")}`,
     stat: { score: "оценка", weighted: "взвешенная", ratings: "оценок", episodes: "серий", lists: "в списках" },
@@ -421,4 +451,15 @@ export function relativeTime(timestamp, language, now = Date.now()) {
     if (Math.abs(seconds) >= size) return format.format(Math.round(seconds / size), unit);
   }
   return format.format(0, "minute");
+}
+
+// "21 Dec", "21 дек"; the year only when it is not the current one.
+export function shortDate(timestamp, language, now = Date.now()) {
+  const date = new Date(timestamp);
+  const sameYear = date.getFullYear() === new Date(now).getFullYear();
+  return new Intl.DateTimeFormat(COPY[language].locale, {
+    day: "numeric",
+    month: "short",
+    ...(sameYear ? {} : { year: "numeric" }),
+  }).format(date).replace(/\.$/, "");
 }

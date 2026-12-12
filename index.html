@@ -47,8 +47,14 @@
       </header>
 
       <form id="filters" class="controls" novalidate>
-        <div class="period-row">
-          <div class="year-stepper">
+        <div id="period-row" class="period-row" data-mode="year">
+          <div id="mode-switch" class="mode-switch" role="group" aria-labelledby="mode-label">
+            <span id="mode-label" class="visually-hidden">What to show</span>
+            <button class="mode-button" type="button" data-mode="year" aria-pressed="true">One year</button>
+            <button class="mode-button" type="button" data-mode="range" aria-pressed="false">Several years</button>
+            <button class="mode-button" type="button" data-mode="now" aria-pressed="false">Airing now</button>
+          </div>
+          <div id="year-stepper" class="year-stepper">
             <button id="year-prev" class="round-button" type="button">
               <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6" /></svg>
             </button>
@@ -66,6 +72,9 @@
           </div>
           <div id="range-options" class="season-tabs range-tabs" role="group" aria-labelledby="range-label" hidden>
             <span id="range-label" class="visually-hidden">Period</span>
+          </div>
+          <div id="now-options" class="season-tabs now-tabs" role="group" aria-labelledby="now-label" hidden>
+            <span id="now-label" class="visually-hidden">Order</span>
           </div>
         </div>
 

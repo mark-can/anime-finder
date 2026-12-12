@@ -7,6 +7,7 @@ import {
   MAX_YEAR,
   MIN_RATING_OPTIONS,
   MIN_YEAR,
+  NOW_SORTS,
   SEASONS,
   SORTS,
   STATUSES,
@@ -55,11 +56,17 @@ export function parseUrlState(search = window.location.search) {
 
   const excludedGenres = parseNameList(params.get("xgenres")).filter((name) => !genres.includes(name));
   const tags = parseNameList(params.get("tags"));
+  const now = params.get("now") === "1";
+  // Airing-only orders fall back to the score outside "airing now"; there, a
+  // link without an order opens on the finale groups.
+  let sort = allowedString(params.get("sort"), SORTS, now ? "finale" : DEFAULT_FILTERS.sort);
+  if (!now && NOW_SORTS.includes(sort)) sort = DEFAULT_FILTERS.sort;
   const excludedTags = parseNameList(params.get("xtags")).filter((name) => !tags.includes(name));
 
   return {
     language: params.get("lang") === "ru" ? "ru" : "en",
     filters: {
+      now,
       year,
       yearTo,
       season: yearTo ? "" : allowedString(params.get("season") ?? "", SEASONS, DEFAULT_FILTERS.season),
@@ -71,7 +78,7 @@ export function parseUrlState(search = window.location.search) {
       country: allowedString(params.get("country") ?? "", COUNTRIES, DEFAULT_FILTERS.country),
       minRatings: allowedNumber(params.get("min"), MIN_RATING_OPTIONS, DEFAULT_FILTERS.minRatings),
       status: allowedString(params.get("status"), STATUSES, DEFAULT_FILTERS.status),
-      sort: allowedString(params.get("sort"), SORTS, DEFAULT_FILTERS.sort),
+      sort,
       limit: allowedNumber(params.get("limit"), LIMIT_OPTIONS, DEFAULT_FILTERS.limit),
       formats: params.has("formats") ? formats : [...DEFAULT_FILTERS.formats],
       firstSeasons: params.get("first") === "1",
@@ -84,9 +91,12 @@ export function buildShareUrl(filters, language, location = window.location) {
   url.search = "";
   const set = (key, value) => url.searchParams.set(key, value);
   if (language === "ru") set("lang", "ru");
-  set("year", String(filters.year));
-  if (filters.yearTo) set("to", String(filters.yearTo));
-  else if (filters.season) set("season", filters.season);
+  if (filters.now) set("now", "1");
+  else {
+    set("year", String(filters.year));
+    if (filters.yearTo) set("to", String(filters.yearTo));
+    else if (filters.season) set("season", filters.season);
+  }
   set("genres", filters.genres.join(","));
   if (filters.excludedGenres.length) set("xgenres", filters.excludedGenres.join(","));
   if (filters.tags.length) set("tags", filters.tags.join(","));
@@ -122,7 +132,9 @@ export function sameFilters(left, right) {
 // list was cut short, the server-side order decided which titles made it in,
 // so sorting differently needs a fresh search.
 export function serverSortFor(sort) {
-  return sort === "votes" ? "POPULARITY_DESC" : "SCORE_DESC";
+  if (sort === "votes") return "POPULARITY_DESC";
+  if (sort === "trending") return "TRENDING_DESC";
+  return "SCORE_DESC";
 }
 
 export function needsRefetch(left, right, { truncated = false } = {}) {

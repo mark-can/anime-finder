@@ -34,7 +34,9 @@ Live site: <https://mark-can.github.io/anime-finder/>
 Filters apply as soon as they change; there is no "show" button.
 
 - **Year and season.** A year stepper, plus season tabs (calendar quarters). A year or season also includes series that started earlier and were still airing.
-- **Several years.** The "Several years" tab switches to a range: a decade, all time (1940 to next year) or any span picked in the two year selects. The arrows step by a decade or by the span. Like a single year, a range includes everything that aired during it.
+- **One year, several years or airing now.** A switch above the year picks the mode.
+- **Several years.** A decade, all time (1940 to next year) or any span picked in the two year selects. The arrows step by a decade or by the span. Like a single year, a range includes everything that aired during it.
+- **Airing now.** Titles on air plus those that finished in the last month. Three orders: *Finale soon* groups them into ready to binge, finale this week, finale this month and later; *Best* by score; *Trending* by AniList's trending activity. New titles have few ratings yet, so here the minimum counts people with the title on their list. Cards of airing titles show episodes out and the finale date — exact when AniList's schedule reaches the last episode, marked ≈ when estimated from a weekly cadence. Link: `?now=1`.
 - **Genres.** Chips: select once to require a genre, twice to exclude it, a third time to clear it.
 - **Filter panel**, with active filters summarised next to its button:
   - tags (required or excluded, with a minimum relevance) and formats;

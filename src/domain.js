@@ -1,4 +1,6 @@
-import { SEEN_STATUSES } from "./config.js";
+import { RECENTLY_FINISHED_DAYS, SEEN_STATUSES } from "./config.js";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 function daysInMonth(year, month) {
   return new Date(Date.UTC(year, month, 0)).getUTCDate();
@@ -68,8 +70,77 @@ export function normalizeMedia(media) {
     coverLarge: media.coverImage?.extraLarge || media.coverImage?.large || media.coverImage?.medium || "",
     color: /^#[0-9a-f]{6}$/i.test(media.coverImage?.color ?? "") ? media.coverImage.color : "",
     isLive,
+    popularity: media.popularity ?? 0,
+    trending: media.trending ?? 0,
+    nextEpisode: media.nextAiringEpisode?.airingAt
+      ? { episode: media.nextAiringEpisode.episode, at: media.nextAiringEpisode.airingAt * 1_000 }
+      : null,
+    // Upcoming episodes with their air times, loaded with the details.
+    schedule: null,
     details: null,
   };
+}
+
+export function normalizeSchedule(nodes) {
+  return (nodes ?? [])
+    .filter((node) => node?.episode > 0 && node.airingAt > 0)
+    .map((node) => ({ episode: node.episode, at: node.airingAt * 1_000 }))
+    .sort((left, right) => left.episode - right.episode);
+}
+
+// Where a title's run stands: episodes out, episodes in all, and when the last
+// one airs. The finale is exact when AniList's schedule reaches the last
+// episode, estimated from a weekly cadence when only the count is known, and
+// unknown when the count is. Returns null for titles that are neither on air
+// nor finished.
+export function airingInfo(media, now = Date.now()) {
+  const total = media.episodes ?? null;
+  if (media.status === "FINISHED") {
+    const end = toUtc(media.end);
+    return { state: "finished", aired: total, total, finale: end, approximate: false };
+  }
+  if (!media.isLive) return null;
+
+  const known = [...(media.schedule ?? [])];
+  if (media.nextEpisode && !known.some((item) => item.episode === media.nextEpisode.episode)) known.push(media.nextEpisode);
+  known.sort((left, right) => left.episode - right.episode);
+  const upcoming = known.filter((item) => item.at > now);
+  const next = upcoming[0] ?? null;
+  const past = known.filter((item) => item.at <= now);
+  const aired = next ? next.episode - 1 : past.length ? past[past.length - 1].episode : null;
+
+  let finale = null;
+  let approximate = false;
+  if (total) {
+    const last = known.find((item) => item.episode === total);
+    if (last) finale = last.at;
+    else if (next) {
+      finale = next.at + (total - next.episode) * 7 * DAY_MS;
+      approximate = true;
+    }
+  }
+  const state = media.status === "HIATUS" ? "hiatus" : total && aired >= total ? "finished" : "airing";
+  return { state, aired, total, finale, approximate, next };
+}
+
+export const FINALE_GROUPS = ["done", "week", "month", "later"];
+
+// For someone who watches a season in one go: can it be watched whole yet, and
+// if not, how long until it can.
+export function finaleGroup(info, now = Date.now()) {
+  if (!info) return "later";
+  if (info.state === "finished") return "done";
+  if (info.state === "hiatus" || info.finale === null) return "later";
+  const left = info.finale - now;
+  if (left <= 7 * DAY_MS) return "week";
+  if (left <= RECENTLY_FINISHED_DAYS * DAY_MS) return "month";
+  return "later";
+}
+
+// The oldest end date that still counts as "just finished".
+export function recentlyFinishedSince(now = Date.now()) {
+  const date = new Date(now - RECENTLY_FINISHED_DAYS * DAY_MS);
+  return { year: date.getUTCFullYear(), month: date.getUTCMonth() + 1, day: date.getUTCDate() };
 }
 
 export function overlapsPeriod(media, period) {
@@ -85,8 +156,20 @@ export function overlapsYear(media, year) {
   return overlapsPeriod(media, periodFor(year));
 }
 
-export function filterMedia(media, filters) {
+export function filterMedia(media, filters, now = Date.now()) {
   const formats = new Set(filters.formats);
+  if (filters.now) {
+    // New titles have few ratings yet, so on air the minimum counts the people
+    // who have a title on their list, and titles without a score are kept.
+    const since = toUtc(recentlyFinishedSince(now));
+    return media.filter((item) => {
+      if (!formats.has(item.format)) return false;
+      if (item.popularity < filters.minRatings) return false;
+      if (!item.isLive && !(item.status === "FINISHED" && toUtc(item.end) >= since)) return false;
+      if (filters.country && item.country && item.country !== filters.country) return false;
+      return true;
+    });
+  }
   const period = periodOf(filters);
   return media.filter((item) => {
     if (!formats.has(item.format)) return false;
@@ -126,6 +209,7 @@ export function rankMedia(media, sort, minRatings, limit = 0) {
 
   ranked.sort((left, right) => {
     if (sort === "votes") return right.ratings - left.ratings || right.score - left.score;
+    if (sort === "trending") return right.trending - left.trending || right.score - left.score;
     if (sort === "bayes") return right.weightedScore - left.weightedScore || right.score - left.score;
     return right.score - left.score || right.ratings - left.ratings;
   });
@@ -332,7 +416,18 @@ export function rarityCounts(media) {
 // The podium takes the first three titles; the rest are grouped by rarity when
 // the list is sorted by score (so each rarity is one contiguous run) and shown
 // as one group otherwise.
-export function sectionsFor(items, sort) {
+export function sectionsFor(items, sort, now = Date.now()) {
+  if (sort === "finale") {
+    // No podium here: the groups are the point, best score first in each.
+    const groups = new Map(FINALE_GROUPS.map((group) => [group, []]));
+    for (const item of items) groups.get(finaleGroup(airingInfo(item, now), now)).push(item);
+    const sections = FINALE_GROUPS.filter((group) => groups.get(group).length).map((group) => ({
+      rarity: null,
+      group,
+      items: groups.get(group),
+    }));
+    return { podium: [], sections };
+  }
   const podium = items.slice(0, 3);
   const rest = items.slice(3);
   if (sort !== "score") return { podium, sections: rest.length ? [{ rarity: null, items: rest }] : [] };

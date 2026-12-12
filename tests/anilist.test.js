@@ -88,3 +88,11 @@ test("a range of years widens the server-side date window to the whole range", (
   assert.equal(pass.startLt, 20191232);
   assert.equal(pass.endGt, 20100100);
 });
+
+test("airing now asks for titles on air and those that finished in the last month", () => {
+  const passes = queryPasses(filters({ now: true }), Date.UTC(2026, 11, 12));
+  assert.deepEqual(passes[0].statusIn, ["RELEASING", "HIATUS"]);
+  assert.equal(passes[0].startLt, null);
+  assert.deepEqual(passes[1].statusIn, ["FINISHED"]);
+  assert.equal(passes[1].endGt, 20261110);
+});
