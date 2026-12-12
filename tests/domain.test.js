@@ -13,6 +13,9 @@ import {
   periodFor,
   periodOf,
   completeFrom,
+  airingInfo,
+  finaleGroup,
+  normalizeSchedule,
   rarityCoverage,
   isRange,
   pickRankings,
@@ -399,4 +402,66 @@ test("a list cut at a score is complete from one step above it", () => {
   assert.deepEqual(rarityCoverage(7), { ur: "full", ssr: "full", sr: "full", r: "full", n: "missing", c: "missing" });
   assert.deepEqual(rarityCoverage(7.2), { ur: "full", ssr: "full", sr: "full", r: "partial", n: "missing", c: "missing" });
   assert.deepEqual(rarityCoverage(0), { ur: "full", ssr: "full", sr: "full", r: "full", n: "full", c: "full" });
+});
+
+const NOW = Date.UTC(2026, 11, 12, 12);
+const DAY = 24 * 60 * 60 * 1000;
+const seconds = (ms) => Math.floor(ms / 1000);
+
+test("airingInfo takes the finale from the schedule when it reaches the last episode", () => {
+  const media = normalizeMedia(rawMedia({
+    status: "RELEASING",
+    episodes: 12,
+    endDate: {},
+    nextAiringEpisode: { episode: 10, airingAt: seconds(NOW + 2 * DAY) },
+  }));
+  media.schedule = normalizeSchedule([10, 11, 12].map((episode) => ({ episode, airingAt: seconds(NOW + (2 + (episode - 10) * 7) * DAY) })));
+  const info = airingInfo(media, NOW);
+
+  assert.equal(info.aired, 9);
+  assert.equal(info.total, 12);
+  assert.equal(info.approximate, false);
+  assert.equal(info.finale, seconds(NOW + 16 * DAY) * 1000);
+  assert.equal(finaleGroup(info, NOW), "month");
+});
+
+test("airingInfo estimates a weekly finale without a full schedule, and knows none without a count", () => {
+  const counted = normalizeMedia(rawMedia({ status: "RELEASING", episodes: 12, nextAiringEpisode: { episode: 11, airingAt: seconds(NOW + DAY) } }));
+  const estimate = airingInfo(counted, NOW);
+  assert.equal(estimate.approximate, true);
+  assert.equal(estimate.finale, seconds(NOW + DAY) * 1000 + 7 * DAY);
+  assert.equal(finaleGroup(estimate, NOW), "month");
+
+  const open = normalizeMedia(rawMedia({ status: "RELEASING", episodes: null, nextAiringEpisode: { episode: 30, airingAt: seconds(NOW + DAY) } }));
+  const unknown = airingInfo(open, NOW);
+  assert.equal(unknown.aired, 29);
+  assert.equal(unknown.finale, null);
+  assert.equal(finaleGroup(unknown, NOW), "later");
+});
+
+test("finale groups: finished, this week, later", () => {
+  const finished = normalizeMedia(rawMedia({ status: "FINISHED", endDate: { year: 2026, month: 12, day: 1 } }));
+  assert.equal(finaleGroup(airingInfo(finished, NOW), NOW), "done");
+  const lastWeek = normalizeMedia(rawMedia({ status: "RELEASING", episodes: 12, nextAiringEpisode: { episode: 12, airingAt: seconds(NOW + 3 * DAY) } }));
+  assert.equal(finaleGroup(airingInfo(lastWeek, NOW), NOW), "week");
+  const paused = normalizeMedia(rawMedia({ status: "HIATUS", episodes: 12 }));
+  assert.equal(finaleGroup(airingInfo(paused, NOW), NOW), "later");
+});
+
+test("airing now keeps titles on air and just finished, by list count rather than ratings", () => {
+  const filters = { now: true, minRatings: 5000, formats: ["TV"], country: "" };
+  const fresh = normalizeMedia(rawMedia({ id: 1, status: "RELEASING", popularity: 20000, averageScore: null, stats: { scoreDistribution: [] } }));
+  const niche = normalizeMedia(rawMedia({ id: 2, status: "RELEASING", popularity: 800 }));
+  const justDone = normalizeMedia(rawMedia({ id: 3, status: "FINISHED", popularity: 9000, endDate: { year: 2026, month: 12, day: 5 } }));
+  const old = normalizeMedia(rawMedia({ id: 4, status: "FINISHED", popularity: 90000, endDate: { year: 2026, month: 9, day: 5 } }));
+
+  assert.deepEqual(filterMedia([fresh, niche, justDone, old], filters, NOW).map((item) => item.id), [1, 3]);
+});
+
+test("the finale order groups titles with no podium", () => {
+  const done = normalizeMedia(rawMedia({ id: 1, status: "FINISHED", endDate: { year: 2026, month: 12, day: 1 } }));
+  const soon = normalizeMedia(rawMedia({ id: 2, status: "RELEASING", episodes: 12, nextAiringEpisode: { episode: 12, airingAt: seconds(NOW + DAY) } }));
+  const { podium, sections } = sectionsFor([soon, done], "finale", NOW);
+  assert.deepEqual(podium, []);
+  assert.deepEqual(sections.map((section) => [section.group, section.items.map((item) => item.id)]), [["done", [1]], ["week", [2]]]);
 });

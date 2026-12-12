@@ -14,11 +14,12 @@ import {
   USER_LIST_TTL_MS,
 } from "./config.js";
 import { hashKey, TtlCache } from "./cache.js";
-import { periodOf, toFuzzyDateInt } from "./domain.js";
+import { periodOf, recentlyFinishedSince, toFuzzyDateInt } from "./domain.js";
 import { serverSortFor } from "./state.js";
 
 const SEARCH_FIELDS = `
-  id idMal siteUrl format episodes status averageScore popularity countryOfOrigin
+  id idMal siteUrl format episodes status averageScore popularity trending countryOfOrigin
+  nextAiringEpisode{ episode airingAt }
   title{ romaji english native }
   startDate{ year month day }
   endDate{ year month day }
@@ -317,7 +318,13 @@ async function graphql(query, variables, { signal, onWait, ttl = CACHE_TTL_MS, t
   throw new ApiError("rateLimit", { retryAfter: 30 });
 }
 
-export function queryPasses(filters) {
+export function queryPasses(filters, now = Date.now()) {
+  if (filters.now) {
+    return [
+      { startLt: null, endGt: null, statusIn: ["RELEASING", "HIATUS"] },
+      { startLt: null, endGt: toFuzzyDateInt(recentlyFinishedSince(now)) - 1, statusIn: ["FINISHED"] },
+    ];
+  }
   const period = periodOf(filters);
   const startLt = toFuzzyDateInt(period.end) + 1;
   const endGt = toFuzzyDateInt(period.start) - 1;
@@ -447,6 +454,28 @@ export async function fetchDetails(ids, { signal, onProgress, onWait } = {}) {
     });
   }
   return details;
+}
+
+// The rest of the airing schedule of titles on air, so a card can say when the
+// last episode airs. Up to 25 upcoming episodes per title cover any season.
+const SCHEDULE_QUERY = `query ($ids:[Int]){
+  Page(page:1, perPage:${DETAILS_PER_PAGE}){
+    media(id_in:$ids, type:ANIME){
+      id
+      airingSchedule(notYetAired:true, perPage:25){ nodes{ episode airingAt } }
+    }
+  }
+}`;
+
+export async function fetchSchedules(ids, { signal, onWait } = {}) {
+  const sorted = [...new Set(ids)].sort((left, right) => left - right);
+  const schedules = new Map();
+  for (let index = 0; index < sorted.length; index += DETAILS_PER_PAGE) {
+    if (signal?.aborted) throw abortError();
+    const data = await graphql(SCHEDULE_QUERY, { ids: sorted.slice(index, index + DETAILS_PER_PAGE) }, { signal, onWait });
+    for (const media of data.Page?.media ?? []) schedules.set(media.id, media.airingSchedule?.nodes ?? []);
+  }
+  return schedules;
 }
 
 export async function fetchCollections({ signal } = {}) {

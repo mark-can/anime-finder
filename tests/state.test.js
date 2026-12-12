@@ -147,3 +147,18 @@ test("changing the range needs a new search", () => {
   const base = parseUrlState("?year=2010&to=2019").filters;
   assert.equal(needsRefetch(base, { ...base, yearTo: 2015 }), true);
 });
+
+test("airing now has its own link and opens on the finale order", () => {
+  const state = parseUrlState("?now=1&year=2010&to=2019");
+  assert.equal(state.filters.now, true);
+  assert.equal(state.filters.sort, "finale");
+  const url = buildShareUrl(state.filters, "en", { href: "https://example.com/anime-finder/" });
+  assert.equal(url.searchParams.get("now"), "1");
+  assert.equal(url.searchParams.has("year"), false);
+  assert.equal(url.searchParams.has("to"), false);
+});
+
+test("airing-only orders fall back to the score outside airing now", () => {
+  assert.equal(parseUrlState("?year=2024&sort=finale").filters.sort, "score");
+  assert.equal(parseUrlState("?now=1&sort=trending").filters.sort, "trending");
+});

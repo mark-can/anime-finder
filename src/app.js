@@ -4,6 +4,7 @@ import {
   deleteListEntry,
   fetchCollections,
   fetchDetails,
+  fetchSchedules,
   fetchRecommendations,
   fetchUserList,
   fetchViewer,
@@ -24,18 +25,22 @@ import {
   MAX_YEAR,
   MIN_RATING_OPTIONS,
   MIN_YEAR,
+  NOW_SORTS,
   RECOMMENDATIONS_SHOWN,
   SEASONS,
+  SORTS,
   TAG_RANK_OPTIONS,
   USER_STORAGE_KEY,
 } from "./config.js";
 import {
+  airingInfo,
   deriveView,
   filterMedia,
   isCollected,
   normalizeDetails,
   normalizeMedia,
   normalizeRecommendations,
+  normalizeSchedule,
   pickRankings,
   rankMedia,
   RARITY_LABELS,
@@ -58,6 +63,7 @@ import {
   limitLabel,
   periodText,
   relativeTime,
+  shortDate,
   titleCountText,
 } from "./i18n.js";
 import { buildShareUrl, needsRefetch, parseUrlState, sameFilters, serverSortFor } from "./state.js";
@@ -84,6 +90,10 @@ const elements = {
   yearDash: $("#year-dash"),
   yearToLabel: $("#year-to-label"),
   ranges: $("#range-options"),
+  nowTabs: $("#now-options"),
+  modeSwitch: $("#mode-switch"),
+  periodRow: $("#period-row"),
+  yearStepper: $("#year-stepper"),
   yearPrev: $("#year-prev"),
   yearNext: $("#year-next"),
   seasons: $("#season-options"),
@@ -144,6 +154,7 @@ const labels = {
   year: $("#year-label"),
   season: $("#season-label"),
   period: $("#range-label"),
+  mode: $("#mode-label"),
   genre: $("#genre-label"),
   tags: $("#tags-label"),
   tagRank: $("#tag-rank-label"),
@@ -216,8 +227,11 @@ const selection = {
   excludedTags: [...filters.excludedTags],
   formats: [...filters.formats],
 };
-// Whether the period is a range of years (decades, all time) or one year.
+// Whether the period is a range of years (decades, all time) or one year, and
+// whether "airing now" replaces the period altogether. The year pickers keep
+// their values while "airing now" is on, so switching back restores them.
 let rangeMode = isRange(filters);
+let nowMode = filters.now;
 let collections = { genres: [...GENRES], tags: new Map(), status: "loading" };
 let tagMessage = null;
 const user = { ...storedUser(), list: null, state: "idle", error: null };
@@ -374,6 +388,45 @@ function orderRange(changed) {
   else elements.year.value = String(to);
 }
 
+// The sort select offers the airing-only orders only in "airing now".
+function renderSortOptions(selected) {
+  const t = COPY[language];
+  const allowed = nowMode ? SORTS : SORTS.filter((sort) => !NOW_SORTS.includes(sort));
+  replaceOptions(
+    elements.sort,
+    allowed.map((value) => ({ value, label: t.sorts[value] })),
+    allowed.includes(selected) ? selected : allowed[0],
+  );
+}
+
+function setMode(mode) {
+  if (mode === currentMode()) return;
+  const wasNow = nowMode;
+  nowMode = mode === "now";
+  if (nowMode) {
+    renderSortOptions("finale");
+    renderPeriodTabs();
+    onFiltersEdited();
+    elements.nowTabs.querySelector('[aria-pressed="true"]')?.focus();
+    return;
+  }
+  if (wasNow) renderSortOptions(NOW_SORTS.includes(elements.sort.value) ? "score" : elements.sort.value);
+  if (mode === "range" && !rangeMode) enterRange();
+  else if (mode === "year" && rangeMode) exitRange();
+  else {
+    renderYearMode();
+    renderPeriodTabs();
+    onFiltersEdited();
+  }
+}
+
+function pickNowSort(sort) {
+  if (elements.sort.value === sort) return;
+  elements.sort.value = sort;
+  renderPeriodTabs();
+  onFiltersEdited();
+}
+
 function enterRange() {
   const year = Number(elements.year.value);
   const from = Math.floor(year / 10) * 10;
@@ -406,17 +459,47 @@ function periodTab(name, note, data) {
   return button;
 }
 
+function currentMode() {
+  if (nowMode) return "now";
+  return rangeMode ? "range" : "year";
+}
+
+function renderModeSwitch() {
+  const t = COPY[language];
+  const mode = currentMode();
+  elements.periodRow.dataset.mode = mode;
+  elements.yearStepper.hidden = nowMode;
+  // "Airing now" decides the status itself.
+  elements.status.closest(".field").hidden = nowMode;
+  for (const button of elements.modeSwitch.querySelectorAll("[data-mode]")) {
+    button.textContent = t.modes[button.dataset.mode];
+    button.setAttribute("aria-pressed", String(button.dataset.mode === mode));
+  }
+}
+
 function renderPeriodTabs() {
   const t = COPY[language];
-  elements.seasons.hidden = rangeMode;
-  elements.ranges.hidden = !rangeMode;
+  renderModeSwitch();
+  elements.seasons.hidden = rangeMode || nowMode;
+  elements.ranges.hidden = !rangeMode || nowMode;
+  elements.nowTabs.hidden = !nowMode;
+  if (nowMode) {
+    const fragment = document.createDocumentFragment();
+    fragment.append(labels.mode.cloneNode(true));
+    fragment.firstChild.removeAttribute("id");
+    for (const [sort, [name, note]] of Object.entries(t.nowTabs)) {
+      const tab = periodTab(name, note, { nowSort: sort });
+      tab.setAttribute("aria-pressed", String(elements.sort.value === sort));
+      fragment.append(tab);
+    }
+    elements.nowTabs.replaceChildren(fragment);
+    revealPressedTab(elements.nowTabs);
+    return;
+  }
   if (rangeMode) {
     const { from, to } = currentRange();
     const fragment = document.createDocumentFragment();
     fragment.append(labels.period);
-    const back = periodTab(t.singleYear, t.singleYearNote, { range: "off" });
-    back.classList.add("season-tab-switch");
-    fragment.append(back);
     for (const decade of DECADE_PRESETS) {
       if (decade > MAX_YEAR) continue;
       const end = Math.min(decade + 9, MAX_YEAR);
@@ -441,9 +524,6 @@ function renderPeriodTabs() {
     tab.setAttribute("aria-pressed", String(selection.season === season));
     fragment.append(tab);
   }
-  const more = periodTab(t.rangeTab, t.rangeTabNote, { range: "on" });
-  more.classList.add("season-tab-switch");
-  fragment.append(more);
   elements.seasons.replaceChildren(fragment);
 }
 
@@ -728,11 +808,7 @@ function renderPanelControls() {
     Object.entries(t.statuses).map(([value, label]) => ({ value, label })),
     filters.status,
   );
-  replaceOptions(
-    elements.sort,
-    Object.entries(t.sorts).map(([value, label]) => ({ value, label })),
-    filters.sort,
-  );
+  renderSortOptions(filters.sort);
   replaceOptions(
     elements.limit,
     LIMIT_OPTIONS.map((value) => ({ value, label: limitLabel(value, language) })),
@@ -1045,6 +1121,7 @@ function setLanguage(nextLanguage) {
 
 function readFilters() {
   return {
+    now: nowMode,
     year: Number(elements.year.value),
     yearTo: rangeMode ? Number(elements.yearTo.value) : 0,
     season: rangeMode ? "" : selection.season,
@@ -1113,9 +1190,26 @@ function metaLine(media, year) {
   const t = COPY[language];
   const parts = [t.formats[media.format] ?? media.format];
   if (media.episodes) parts.push(`${media.episodes} ${media.episodes === 1 ? t.episode.one : t.episode.many}`);
-  if (media.start?.year < year) parts.push(t.badges.carry(media.start.year));
-  if (media.status === "RELEASING") parts.push(t.badges.releasing);
-  if (media.status === "HIATUS") parts.push(t.badges.hiatus);
+  if (year && media.start?.year < year) parts.push(t.badges.carry(media.start.year));
+  // Titles on air get their own line with progress and finale instead.
+  return parts.join(" · ");
+}
+
+// "7 of 12 out · finale ≈ 21 Dec" for titles on air, "complete since 3 Dec"
+// for those that just finished (shown in "airing now" only).
+function airingLine(media, searchFilters) {
+  const t = COPY[language];
+  const info = airingInfo(media);
+  if (!info) return "";
+  if (media.status === "FINISHED") {
+    if (!searchFilters.now) return "";
+    return info.finale ? t.airing.complete(shortDate(info.finale, language)) : t.airing.completeNoDate;
+  }
+  const parts = [];
+  if (info.aired !== null) parts.push(info.total ? t.airing.progress(info.aired, info.total) : t.airing.aired(info.aired));
+  if (info.state === "hiatus") parts.push(t.badges.hiatus);
+  else if (info.finale) parts.push(t.airing.finale(shortDate(info.finale, language), info.approximate));
+  else parts.push(t.airing.finaleUnknown);
   return parts.join(" · ");
 }
 
@@ -1178,12 +1272,14 @@ function renderCard(media, rank, searchFilters, sort, big = false) {
     }
     body.append(stats);
     const studio = media.details?.studios[0]?.name;
-    body.append(el("span", "card-meta", [studio, metaLine(media, searchFilters.year)].filter(Boolean).join(" · ")));
+    body.append(el("span", "card-meta", [studio, metaLine(media, searchFilters.now ? 0 : searchFilters.year)].filter(Boolean).join(" · ")));
   } else {
     const row = el("span", "card-metric");
     row.append(el("span", "card-score", metric.value), el("span", "card-sub", metric.sub));
-    body.append(row, el("span", "card-title", media.title), el("span", "card-meta", metaLine(media, searchFilters.year)));
+    body.append(row, el("span", "card-title", media.title), el("span", "card-meta", metaLine(media, searchFilters.now ? 0 : searchFilters.year)));
   }
+  const airing = airingLine(media, searchFilters);
+  if (airing) body.append(el("span", "card-airing", airing));
 
   inner.append(art, body);
   frame.append(inner);
@@ -1234,14 +1330,17 @@ function renderSections(sections, searchFilters, sort, rankOffset) {
   const fragment = document.createDocumentFragment();
   let rank = rankOffset;
   for (const section of sections) {
-    const key = section.rarity ?? "rest";
+    const key = section.group ?? section.rarity ?? "rest";
     const wrapper = el("section", "section");
     wrapper.id = `section-${key}`;
     const head = el("div", "section-head");
     const title = el("h3", "section-title");
     title.id = `section-${key}-title`;
     wrapper.setAttribute("aria-labelledby", title.id);
-    if (section.rarity) {
+    if (section.group) {
+      title.textContent = t.finaleGroups[section.group];
+      head.append(title, el("span", "section-note", `${t.cards(section.items.length)} · ${t.finaleNotes[section.group]}`));
+    } else if (section.rarity) {
       title.append(rarityBadge(section.rarity), document.createTextNode(t.tierSection(RARITY_LABELS[section.rarity])));
       head.append(title, el("span", "section-note", `${t.cards(section.items.length)} · ${t.tierRanges[section.rarity]}`));
     } else {
@@ -1283,7 +1382,9 @@ function renderResults(result, shouldFocus = true) {
   });
   result.view = view;
 
-  const period = periodText(result.filters.year, result.filters.season, language, result.filters.yearTo);
+  const period = result.filters.now
+    ? t.nowTitle
+    : periodText(result.filters.year, result.filters.season, language, result.filters.yearTo);
   elements.resultsTitle.textContent = period.charAt(0).toLocaleUpperCase(t.locale) + period.slice(1);
   const genreParts = [];
   if (result.filters.genres.length) genreParts.push(result.filters.genres.map((name) => genreName(name, language)).join(" + "));
@@ -1291,7 +1392,9 @@ function renderResults(result, shouldFocus = true) {
     genreParts.push(result.filters.excludedGenres.map((name) => `−${genreName(name, language)}`).join(" "));
   }
   elements.resultsGenre.textContent = genreParts.join("  ") || t.allGenres;
-  elements.resultsLead.textContent = t.heroLead(view.all.length);
+  elements.resultsLead.textContent = result.filters.now
+    ? `${t.heroLead(view.all.length)} ${t.nowLead}`
+    : t.heroLead(view.all.length);
 
   const extra = [];
   if (view.hiddenByList) extra.push(t.hiddenByList(view.hiddenByList));
@@ -1540,8 +1643,8 @@ function findMedia(id) {
 
 function renderTimeline(media, searchFilters) {
   const t = COPY[language];
-  const { year } = searchFilters;
-  const lastYear = isRange(searchFilters) ? searchFilters.yearTo : year;
+  const year = searchFilters.now ? new Date().getFullYear() : searchFilters.year;
+  const lastYear = isRange(searchFilters) && !searchFilters.now ? searchFilters.yearTo : year;
   const range = timelineFor(media, year, lastYear);
   const wrapper = el("div", "timeline");
   const label = lastYear > year
@@ -1742,7 +1845,7 @@ async function runSearch() {
   setBusy(true);
   setStale(true);
   setStatus(
-    COPY[language].loading({ found: 0, page: 1, lastPage: 1, pass: 1, totalPasses: searchFilters.status === "any" ? 2 : 1 }),
+    COPY[language].loading({ found: 0, page: 1, lastPage: 1, pass: 1, totalPasses: searchFilters.status === "any" || searchFilters.now ? 2 : 1 }),
   );
   const onWait = (seconds) => {
     if (isCurrent()) setStatus(COPY[language].waiting(seconds), "warning");
@@ -1787,6 +1890,18 @@ async function runSearch() {
       if (error.name === "AbortError") throw error;
       console.error("Anime Finder could not load details", error.code ?? error.name);
       detailsLoaded = false;
+    }
+    // When the last episode airs is in the schedule of titles still on air;
+    // without it the cards estimate from the next episode.
+    const live = matches.filter((item) => item.isLive);
+    if (live.length) {
+      try {
+        const schedules = await fetchSchedules(live.map((item) => item.id), { signal: controller.signal, onWait });
+        for (const item of live) item.schedule = normalizeSchedule(schedules.get(item.id));
+      } catch (error) {
+        if (error.name === "AbortError") throw error;
+        console.error("Anime Finder could not load airing schedules", error.code ?? error.name);
+      }
     }
     if (!isCurrent() || controller.signal.aborted) return;
 
@@ -1866,6 +1981,7 @@ elements.form.addEventListener("submit", (event) => {
 elements.form.addEventListener("change", (event) => {
   const target = event.target;
   if (target === elements.tagInput || elements.userSection.contains(target)) return;
+  if (target === elements.sort && nowMode) renderPeriodTabs();
   if (target === elements.year || target === elements.yearTo) {
     if (rangeMode) orderRange(target);
     updateYearButtons();
@@ -1878,19 +1994,21 @@ elements.yearPrev.addEventListener("click", () => stepYear(-1));
 elements.yearNext.addEventListener("click", () => stepYear(1));
 
 elements.seasons.addEventListener("click", (event) => {
-  if (event.target.closest('[data-range="on"]')) {
-    enterRange();
-    return;
-  }
   const button = event.target.closest("[data-season]");
   if (button) pickSeason(button.dataset.season);
 });
 
+elements.modeSwitch.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-mode]");
+  if (button) setMode(button.dataset.mode);
+});
+
+elements.nowTabs.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-now-sort]");
+  if (button) pickNowSort(button.dataset.nowSort);
+});
+
 elements.ranges.addEventListener("click", (event) => {
-  if (event.target.closest('[data-range="off"]')) {
-    exitRange();
-    return;
-  }
   const button = event.target.closest("[data-from]");
   if (button) setRange(Number(button.dataset.from), Number(button.dataset.to));
 });
